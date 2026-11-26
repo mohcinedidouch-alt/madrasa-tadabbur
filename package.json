@@ -1,0 +1,11 @@
+{
+  "name": "madrasa-tadabbur",
+  "version": "0.4.0",
+  "private": true,
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.57.0"
+  }
+}
