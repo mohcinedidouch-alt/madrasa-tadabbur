@@ -19,8 +19,9 @@ module.exports = async (req, res) => {
   try {
     const auth = req.headers.authorization || "";
     if (!auth.startsWith("Bearer ")) return res.status(401).json({ error: "يلزم تسجيل الدخول." });
-    const { SUPABASE_URL, SUPABASE_ANON_KEY, OPENAI_API_KEY, OPENAI_MODEL } = process.env;
-    if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !OPENAI_API_KEY || !OPENAI_MODEL) {
+    const { SUPABASE_URL, SUPABASE_ANON_KEY, ANTHROPIC_API_KEY } = process.env;
+    const MODEL = process.env.ANTHROPIC_MODEL || "claude-haiku-5-5";
+    if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !ANTHROPIC_API_KEY) {
       return res.status(503).json({ error: "لم تُضبط متغيرات البيئة اللازمة في إعدادات الاستضافة." });
     }
     const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
@@ -43,14 +44,21 @@ module.exports = async (req, res) => {
     const task = String(body.task || "").slice(0, 2500);
     if (!qtext.trim() || !task.trim()) return res.status(400).json({ error: "أدخل النص أو الموضوع والمهمة المطلوبة." });
 
-    const upstream = await fetch("https://api.openai.com/v1/responses", {
+    const upstream = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
-      headers: { "Authorization": `Bearer ${OPENAI_API_KEY}`, "Content-Type": "application/json" },
+      headers: {
+        "x-api-key": ANTHROPIC_API_KEY,
+        "anthropic-version": "2023-06-01",
+        "Content-Type": "application/json"
+      },
       body: JSON.stringify({
-        model: OPENAI_MODEL,
-        instructions: SYSTEM_PROMPT,
-        input: `حاجة المتعلم:\n${need || "لم تحدد"}\n\nالنص القرآني أو الموضوع الذي أدخله المدرس:\n${qtext}\n\nالمهمة المطلوبة:\n${task}\n\nقدّم إجابة تعليمية منضبطة، واذكر بوضوح ما يحتاج إلى تحقق علمي.`,
-        max_output_tokens: 1800
+        model: MODEL,
+        max_tokens: 1800,
+        system: SYSTEM_PROMPT,
+        messages: [{
+          role: "user",
+          content: `حاجة المتعلم:\n${need || "لم تحدد"}\n\nالنص القرآني أو الموضوع الذي أدخله المدرس:\n${qtext}\n\nالمهمة المطلوبة:\n${task}\n\nقدّم إجابة تعليمية منضبطة، واذكر بوضوح ما يحتاج إلى تحقق علمي.`
+        }]
       })
     });
     const result = await upstream.json();
@@ -58,7 +66,7 @@ module.exports = async (req, res) => {
       const message = result?.error?.message || "حدث خطأ لدى خدمة الذكاء الاصطناعي.";
       return res.status(upstream.status >= 500 ? 502 : 400).json({ error: message });
     }
-    const answer = result.output_text || (result.output || []).flatMap(x => x.content || []).filter(x => x.type === "output_text").map(x => x.text).join("\n");
+    const answer = (result.content || []).filter(x => x.type === "text").map(x => x.text).join("\n");
     if (!answer) return res.status(502).json({ error: "لم يصل رد قابل للعرض. حاول مرة أخرى." });
     return res.status(200).json({ answer });
   } catch (e) {
