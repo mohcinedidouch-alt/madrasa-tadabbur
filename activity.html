@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#173f35">
+<title>نشاط تدبري | مؤسسة تكوين مدرس تعليم القرآن الكريم</title>
+<style>
+  :root{
+    --green:#173f35; --green-soft:#e7efe9; --paper:#faf8f3; --card:#ffffff;
+    --ink:#1c2824; --muted:#5d6b66; --line:#d9d4c7; --gold:#a97c2f;
+    --ok:#1d6b45; --err:#a3302a;
+  }
+  *{box-sizing:border-box}
+  html{background:var(--paper)}
+  body{
+    margin:0; color:var(--ink); line-height:1.9; font-size:18px;
+    font-family:"Noto Naskh Arabic","Segoe UI",Tahoma,"Geeza Pro",sans-serif;
+  }
+  header{background:var(--green); color:#fff; padding:18px 20px}
+  header .in{max-width:760px; margin:auto; display:flex; justify-content:space-between; align-items:center; gap:12px}
+  header strong{font-size:1.05rem}
+  header a{color:#d8e6dd; text-decoration:none; font-size:.95rem; border-bottom:1px solid #6f9a88}
+  main{max-width:760px; margin:0 auto; padding:28px 20px 60px}
+  h1{font-size:1.7rem; line-height:1.5; margin:0 0 8px; color:var(--green)}
+  .intro{color:var(--muted); margin:0 0 28px}
+  .q{margin:0 0 26px}
+  .q label{display:block; font-weight:700; margin-bottom:8px}
+  .q .hint{display:block; font-weight:400; font-size:.92rem; color:var(--muted)}
+  textarea{
+    width:100%; min-height:130px; padding:12px 14px; resize:vertical;
+    font:inherit; color:inherit; background:var(--card);
+    border:1px solid var(--line); border-radius:6px;
+  }
+  textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--gold); outline-offset:2px}
+  textarea:disabled{background:var(--green-soft); color:var(--ink)}
+  .bar{display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-top:8px}
+  button{
+    font:inherit; font-weight:700; padding:10px 22px; border-radius:6px; cursor:pointer;
+    border:1px solid var(--green); background:var(--card); color:var(--green);
+  }
+  button.main{background:var(--green); color:#fff}
+  button:disabled{opacity:.5; cursor:not-allowed}
+  #status{min-height:1.9em; margin-top:14px; font-size:.98rem}
+  #status.ok{color:var(--ok)} #status.err{color:var(--err)}
+  .box{background:var(--card); border:1px solid var(--line); border-radius:8px; padding:22px}
+  .box a{color:var(--green); font-weight:700}
+  .done{background:var(--green-soft); border-radius:6px; padding:10px 14px; margin-bottom:24px}
+  [hidden]{display:none !important}
+</style>
+</head>
+<body>
+<header>
+  <div class="in">
+    <strong>مؤسسة تكوين مدرس تعليم القرآن الكريم</strong>
+    <a href="/">العودة إلى الموقع</a>
+  </div>
+</header>
+
+<main>
+  <h1>نشاط تدبري: من الحاجة إلى السؤال</h1>
+  <p class="intro">أجب بكلماتك. يمكنك حفظ إجاباتك والعودة إليها لاحقاً، ثم إرسالها عندما تكتمل.</p>
+
+  <section id="gate" class="box" hidden>
+    <p>للإجابة عن النشاط، سجّل الدخول أولاً بحسابك في المنصة.</p>
+    <p><a href="/">اذهب إلى الصفحة الرئيسية وسجّل الدخول</a>، ثم ارجع إلى هذه الصفحة.</p>
+  </section>
+
+  <section id="form" hidden>
+    <div id="done" class="done" hidden>أُرسلت إجاباتك ولا يمكن تعديلها الآن.</div>
+    <div id="questions"></div>
+    <div class="bar">
+      <button id="save" type="button">حفظ مؤقتاً</button>
+      <button id="send" type="button" class="main">إرسال الإجابات</button>
+    </div>
+    <div id="status" role="status" aria-live="polite"></div>
+  </section>
+</main>
+
+<script type="module">
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+
+const SUPABASE_URL = "https://sdsidqcaxriultjjriko.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_WBj539NuJKsRppf14lkaNw_R3BXgBam";
+const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+// معرّف هذا النشاط: غيّره عند إنشاء نشاط آخر حتى لا تختلط الإجابات
+const ACTIVITY_KEY = "activity-1";
+
+// الأسئلة: عدّل النصوص كما تشاء، واحتفظ بالمعرّفات (q1, q2, q3) كما هي
+const QUESTIONS = [
+  { id: "q1", text: "ما الحاجة التي لاحظتها عند متعلميك في الأسبوع الماضي؟", hint: "سؤال سألوه، أو موقف ظهر منهم، أو صعوبة واجهوها." },
+  { id: "q2", text: "اختر آية أو موضوعاً قرآنياً يلامس هذه الحاجة، واذكر السورة ورقم الآية.", hint: "اكتب سبب اختيارك لها في جملة." },
+  { id: "q3", text: "اكتب سؤالاً محورياً يقود المتعلم إلى اكتشاف الهداية بنفسه.", hint: "سؤال مفتوح، لا يُجاب عنه بنعم أو لا." }
+];
+
+const $ = id => document.getElementById(id);
+let user = null, submitted = false;
+
+function say(text, isErr){
+  const s = $("status");
+  s.textContent = text;
+  s.className = isErr ? "err" : "ok";
+}
+
+function render(){
+  const wrap = $("questions");
+  QUESTIONS.forEach(q => {
+    const d = document.createElement("div"); d.className = "q";
+    const l = document.createElement("label"); l.htmlFor = q.id; l.textContent = q.text;
+    if (q.hint){
+      const h = document.createElement("span"); h.className = "hint"; h.textContent = q.hint;
+      l.appendChild(h);
+    }
+    const t = document.createElement("textarea"); t.id = q.id;
+    d.append(l, t); wrap.appendChild(d);
+  });
+}
+
+function lock(){
+  QUESTIONS.forEach(q => $(q.id).disabled = true);
+  $("save").disabled = true; $("send").disabled = true;
+  $("done").hidden = false;
+}
+
+async function init(){
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session){ $("gate").hidden = false; return; }
+  user = session.user;
+  render();
+  $("form").hidden = false;
+
+  const { data, error } = await sb.from("activity_responses")
+    .select("answers, submitted")
+    .eq("user_id", user.id).eq("activity_key", ACTIVITY_KEY).maybeSingle();
+
+  if (error){ say("تعذّر تحميل إجاباتك السابقة. أعد تحميل الصفحة.", true); return; }
+  if (data){
+    QUESTIONS.forEach(q => $(q.id).value = (data.answers && data.answers[q.id]) || "");
+    submitted = !!data.submitted;
+    if (submitted) lock(); else say("تم تحميل إجاباتك المحفوظة.");
+  }
+}
+
+async function store(final){
+  const answers = {};
+  QUESTIONS.forEach(q => answers[q.id] = $(q.id).value.trim());
+
+  if (final){
+    if (QUESTIONS.some(q => !answers[q.id])){ say("أجب عن كل الأسئلة قبل الإرسال.", true); return; }
+    if (!confirm("بعد الإرسال لن تستطيع تعديل إجاباتك. هل تريد الإرسال؟")) return;
+  }
+
+  $("save").disabled = true; $("send").disabled = true;
+  const { error } = await sb.from("activity_responses").upsert({
+    user_id: user.id,
+    activity_key: ACTIVITY_KEY,
+    answers,
+    submitted: final,
+    updated_at: new Date().toISOString()
+  }, { onConflict: "user_id,activity_key" });
+
+  if (error){
+    $("save").disabled = false; $("send").disabled = false;
+    say("تعذّر الحفظ. تحقق من اتصالك وحاول مرة أخرى.", true);
+    return;
+  }
+  if (final){ submitted = true; lock(); say("أُرسلت إجاباتك. جزاك الله خيراً."); }
+  else { $("save").disabled = false; $("send").disabled = false; say("حُفظت إجاباتك مؤقتاً."); }
+}
+
+document.addEventListener("click", e => {
+  if (e.target.id === "save") store(false);
+  if (e.target.id === "send") store(true);
+});
+
+init();
+</script>
+</body>
+</html>
